@@ -1,204 +1,245 @@
 ﻿#include <iostream>
+#include <queue>
 #include <vector>
-#include <string>
-#include <chrono>
+#include <algorithm>
+#include <cstdlib>
+#include <ctime>
 
 using namespace std;
-using namespace chrono;
 
-int rotatedSearch(int a[], int n, int x) {
-    int l = 0, r = n - 1;
+struct Node {
+    int data;
+    Node* left;
+    Node* right;
+    Node(int val) : data(val), left(nullptr), right(nullptr) {}
+};
 
-    while (l <= r) {
-        int m = l + (r - l) / 2;
+class BinaryTree {
+private:
+    Node* root;
 
-        if (a[m] == x) return m;
-
-        if (a[l] <= a[m]) {
-            if (x >= a[l] && x < a[m])
-                r = m - 1;
-            else
-                l = m + 1;
-        }
-        else {
-            if (x > a[m] && x <= a[r])
-                l = m + 1;
-            else
-                r = m - 1;
-        }
+    void preOrder(Node* node) const {
+        if (!node) return;
+        cout << node->data << " ";
+        preOrder(node->left);
+        preOrder(node->right);
     }
-    return -1;
-}
-class HashTable {
-    struct Node {
-        string key, value;
-        Node* next;
 
-        Node(string k, string v) {
-            key = k;
-            value = v;
-            next = nullptr;
-        }
-    };
-    vector<Node*> table;
-    int size;
-
-    int hash(string key) {
-        unsigned long long h = 0;
-        for (char c : key)
-            h = (h * 31 + (unsigned char)c) % size;
-        return h;
+    void inOrder(Node* node) const {
+        if (!node) return;
+        inOrder(node->left);
+        cout << node->data << " ";
+        inOrder(node->right);
     }
+
+    void postOrder(Node* node) const {
+        if (!node) return;
+        postOrder(node->left);
+        postOrder(node->right);
+        cout << node->data << " ";
+    }
+
+    bool isFull(Node* node) const {
+        if (!node) return true;
+        if (!node->left && !node->right) return true;
+        if (node->left && node->right) {
+            return isFull(node->left) && isFull(node->right);
+        }
+        return false;
+    }
+
+    void destroy(Node* node) {
+        if (!node) return;
+        destroy(node->left);
+        destroy(node->right);
+        delete node;
+    }
+
 public:
-    HashTable(int s) : size(s), table(s, nullptr) {}
+    BinaryTree() : root(nullptr) {} 
+    ~BinaryTree() { destroy(root); }
 
-    ~HashTable() {
-        for (auto p : table) {
-            while (p) {
-                Node* t = p;
-                p = p->next;
-                delete t;
+    void buildSample() {
+        destroy(root);
+        root = new Node(10);
+        root->left = new Node(5);
+        root->right = new Node(15);
+        root->left->left = new Node(3);
+        root->left->right = new Node(7);
+        root->right->left = new Node(12);
+        root->right->right = new Node(20);
+    }
+
+    void preOrder() const { preOrder(root); cout << endl; }
+    void inOrder() const { inOrder(root); cout << endl; }
+    void postOrder() const { postOrder(root); cout << endl; }
+
+    void levelOrder() const {
+        if (!root) return;
+        queue<Node*> q;
+        q.push(root);
+        while (!q.empty()) {
+            Node* curr = q.front();
+            q.pop();
+            cout << curr->data << " ";
+            if (curr->left) q.push(curr->left);
+            if (curr->right) q.push(curr->right);
+        }
+        cout << endl;
+    }
+
+    bool isFull() const { return isFull(root); }
+};
+
+class BST {
+private:
+    Node* root;
+
+    Node* insert(Node* node, int key) {
+        if (!node) return new Node(key);
+        if (key < node->data) node->left = insert(node->left, key);
+        else if (key > node->data) node->right = insert(node->right, key);
+        return node;
+    }
+
+    Node* search(Node* node, int key) const {
+        if (!node || node->data == key) return node;
+        if (key < node->data) return search(node->left, key);
+        return search(node->right, key);
+    }
+
+    Node* findMinNode(Node* node) const {
+        while (node && node->left) node = node->left;
+        return node;
+    }
+
+    Node* findMaxNode(Node* node) const {
+        while (node && node->right) node = node->right;
+        return node;
+    }
+
+    Node* remove(Node* node, int key) {
+        if (!node) return nullptr;
+        if (key < node->data) node->left = remove(node->left, key);
+        else if (key > node->data) node->right = remove(node->right, key);
+        else {
+            if (!node->left && !node->right) {
+                delete node;
+                return nullptr;
+            }
+            else if (!node->left) {
+                Node* temp = node->right;
+                delete node;
+                return temp;
+            }
+            else if (!node->right) {
+                Node* temp = node->left;
+                delete node;
+                return temp;
+            }
+            else {
+                Node* minNode = findMinNode(node->right);
+                node->data = minNode->data;
+                node->right = remove(node->right, minNode->data);
             }
         }
+        return node;
     }
-    void insert(string k, string v) {
-        int i = hash(k);
-        Node* p = table[i];
 
-        while (p) {
-            if (p->key == k) {
-                p->value = v;
-                return;
-            }
-            p = p->next;
-        }
-        Node* node = new Node(k, v);
-        node->next = table[i];
-        table[i] = node;
+    void inOrder(Node* node) const {
+        if (!node) return;
+        inOrder(node->left);
+        cout << node->data << " ";
+        inOrder(node->right);
     }
-    bool find(string k, string& v) {
-        Node* p = table[hash(k)];
 
-        while (p) {
-            if (p->key == k) {
-                v = p->value;
-                return true;
-            }
-            p = p->next;
-        }
-        return false;
+    int height(Node* node) const {
+        if (!node) return 0;
+        return 1 + max(height(node->left), height(node->right));
     }
-    bool remove(string k) {
-        int i = hash(k);
-        Node* p = table[i];
-        Node* prev = nullptr;
 
-        while (p) {
-            if (p->key == k) {
-                if (prev) prev->next = p->next;
-                else table[i] = p->next;
-
-                delete p;
-                return true;
-            }
-            prev = p;
-            p = p->next;
-        }
-        return false;
+    Node* buildBalanced(const vector<int>& arr, int left, int right) {
+        if (left > right) return nullptr;
+        int mid = left + (right - left) / 2;
+        Node* node = new Node(arr[mid]);
+        node->left = buildBalanced(arr, left, mid - 1);
+        node->right = buildBalanced(arr, mid + 1, right);
+        return node;
     }
-    void print() {
-        for (int i = 0; i < size; i++) {
-            cout << i << ": ";
-            for (Node* p = table[i]; p; p = p->next)
-                cout << "(" << p->key << ", " << p->value << ") ";
-            cout << endl;
-        }
+
+    void destroy(Node* node) {
+        if (!node) return;
+        destroy(node->left);
+        destroy(node->right);
+        delete node;
+    }
+
+public:
+    BST() : root(nullptr) {}
+    ~BST() { destroy(root); }
+
+    void insert(int key) { root = insert(root, key); }
+    bool search(int key) const { return search(root, key) != nullptr; }
+    void remove(int key) { root = remove(root, key); }
+
+    void printInOrder() const {
+        inOrder(root);
+        cout << endl;
+    }
+
+    int getHeight() const { return height(root); }
+
+    int getMin() const {
+        Node* m = findMinNode(root);
+        return m ? m->data : -1;
+    }
+
+    int getMax() const {
+        Node* m = findMaxNode(root);
+        return m ? m->data : -1;
+    }
+
+    void buildFromSortedArray(const vector<int>& arr) {
+        destroy(root);
+        root = buildBalanced(arr, 0, static_cast<int>(arr.size()) - 1);
     }
 };
 
-    int binarySearch(vector<string>& a, string x) {
-        int l = 0, r = (int)a.size() - 1;
-
-        while (l <= r) {
-            int m = l + (r - l) / 2;
-
-            if (a[m] == x) return m;
-            if (a[m] < x) l = m + 1;
-            else r = m - 1;
-        }
-        return -1;
-    }
-
-    void compare() {
-        int sizes[] = { 1000, 10000, 100000 };
-
-        cout << "\nN\tBinary (мкс)\tHash (мкс)\n";
-
-        for (int n : sizes) {
-            vector<string> a;
-            HashTable ht(2 * n + 1);
-
-            for (int i = 0; i < n; i++) {
-                string key = "key" + to_string(i);
-                a.push_back(key);
-                ht.insert(key, "value" + to_string(i));
-            }
-            auto start = high_resolution_clock::now();
-
-            long long sum = 0;
-            for (int i = 0; i < 10000; i++)
-                sum += binarySearch(a, a[i % n]);
-
-            auto end = high_resolution_clock::now();
-            auto t1 = duration_cast<microseconds>(end - start).count();
-
-            start = high_resolution_clock::now();
-
-            string value;
-            for (int i = 0; i < 10000; i++) {
-                ht.find(a[i % n], value);
-                sum += value.size();
-            }
-
-            end = high_resolution_clock::now();
-            auto t2 = duration_cast<microseconds>(end - start).count();
-
-            cout << n << "\t" << t1 << "\t\t" << t2 << endl;
-        }
-    }
-
 int main() {
-    setlocale(LC_ALL, "Russian");
-
-    int a[] = { 7, 9, 11, 13, 1, 3, 5 };
-
-    cout << "Циклический поиск:\n";
-    cout << "Индекс числа 3: " << rotatedSearch(a, 7, 3) << endl;
-    cout << "Индекс числа 8: " << rotatedSearch(a, 7, 8) << endl;
-
-    cout << "\nХеш-таблица:\n";
-
-    HashTable ht(5);
-
-    ht.insert("apple", "яблоко");
-    ht.insert("car", "машина");
-    ht.insert("house", "дом");
-    ht.insert("book", "книга");
-    ht.insert("computer", "компьютер");
-
-    ht.print();
-
-    string value;
-
-    if (ht.find("apple", value))
-        cout << "\napple: " << value << endl;
-
-    ht.remove("car");
-
-    cout << "\nПосле удаления car:\n";
-    ht.print();
-
-    compare();
+    setlocale(LC_ALL, "ru");
+    srand(static_cast<unsigned>(time(nullptr)));
+    BinaryTree bt;
+    bt.buildSample();
+    cout << "Pre-order:   "; bt.preOrder();
+    cout << "In-order:    "; bt.inOrder();
+    cout << "Post-order:  "; bt.postOrder();
+    cout << "Level-order: "; bt.levelOrder();
+    cout << "Дерево полное: " << (bt.isFull() ? "Да" : "Нет") << endl;
+    vector<int> sortedArr = { 10, 20, 30, 40, 50, 60, 70 };
+    BST balancedTree;
+    balancedTree.buildFromSortedArray(sortedArr);
+    cout << "In-order: "; balancedTree.printInOrder();
+    cout << "Высота сбалансированного BST: " << balancedTree.getHeight() << endl;
+    cout << "Поиск 40: " << (balancedTree.search(40) ? "найден" : "не найден") << endl;
+    BST randomTree;
+    cout << "Сгенерированные числа: ";
+    for (int i = 0; i < 20; ++i) {
+        int val = rand() % 100 + 1;
+        cout << val << " ";
+        randomTree.insert(val);
+    }
+    cout << endl;
+    cout << "Отсортированная последовательность (in-order): ";
+    randomTree.printInOrder();
+    cout << "Минимум: " << randomTree.getMin() << endl;
+    cout << "Максимум: " << randomTree.getMax() << endl;
+    cout << "Высота дерева: " << randomTree.getHeight() << endl;
+    int delKey;
+    cout << "Введите число для удаления: ";
+    cin >> delKey;
+    randomTree.remove(delKey);
+    cout << "После удаления: ";
+    randomTree.printInOrder();
 
     return 0;
 }
