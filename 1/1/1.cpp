@@ -1,173 +1,111 @@
-﻿#include <iostream>
-#include <queue>
-#include <vector>
-#include <algorithm>
+﻿#include <iostream>   
+#include <fstream>    
+#include <string>    
+#include <vector> 
+#include <algorithm> 
+#include <chrono>
 #include <cstdlib>
 #include <ctime>
 
 using namespace std;
+using namespace std::chrono;
 
-struct Node {
-    int data;
-    Node* left;
-    Node* right;
-    Node(int val) : data(val), left(nullptr), right(nullptr) {}
+struct AVLNode {
+    int key;       
+    AVLNode* left; 
+    AVLNode* right;
+    int height;
+
+    AVLNode(int k) {
+        key = k;
+        left = nullptr;
+        right = nullptr;
+        height = 1;
+    }
 };
 
-class BinaryTree {
+class AVLTree {
 private:
-    Node* root;
+    AVLNode* root;
 
-    void preOrder(Node* node) const {
-        if (!node) return;
-        cout << node->data << " ";
-        preOrder(node->left);
-        preOrder(node->right);
+    // Высота узла
+    int height(AVLNode* node) {
+        return node ? node->height : 0;
     }
-
-    void inOrder(Node* node) const {
-        if (!node) return;
-        inOrder(node->left);
-        cout << node->data << " ";
-        inOrder(node->right);
+    // Разница высот
+    int balanceFactor(AVLNode* node) {
+        return node ? height(node->left) - height(node->right) : 0;
     }
-
-    void postOrder(Node* node) const {
-        if (!node) return;
-        postOrder(node->left);
-        postOrder(node->right);
-        cout << node->data << " ";
-    }
-
-    bool isFull(Node* node) const {
-        if (!node) return true;
-        if (!node->left && !node->right) return true;
-        if (node->left && node->right) {
-            return isFull(node->left) && isFull(node->right);
+    void updateHeight(AVLNode* node) {
+        if (node) {
+            node->height = 1 + max(height(node->left), height(node->right));
         }
-        return false;
     }
-
-    void destroy(Node* node) {
-        if (!node) return;
-        destroy(node->left);
-        destroy(node->right);
-        delete node;
+    AVLNode* rightRotate(AVLNode* y) {
+        AVLNode* x = y->left;
+        AVLNode* t2 = x->right;
+        x->right = y;
+        y->left = t2;
+        updateHeight(y);
+        updateHeight(x);
+        return x;
     }
-
-public:
-    BinaryTree() : root(nullptr) {} 
-    ~BinaryTree() { destroy(root); }
-
-    void buildSample() {
-        destroy(root);
-        root = new Node(10);
-        root->left = new Node(5);
-        root->right = new Node(15);
-        root->left->left = new Node(3);
-        root->left->right = new Node(7);
-        root->right->left = new Node(12);
-        root->right->right = new Node(20);
+    AVLNode* leftRotate(AVLNode* x) {
+        AVLNode* y = x->right;
+        AVLNode* t2 = y->left;
+        y->left = x;
+        x->right = t2;
+        updateHeight(x);
+        updateHeight(y);
+        return y;
     }
-
-    void preOrder() const { preOrder(root); cout << endl; }
-    void inOrder() const { inOrder(root); cout << endl; }
-    void postOrder() const { postOrder(root); cout << endl; }
-
-    void levelOrder() const {
-        if (!root) return;
-        queue<Node*> q;
-        q.push(root);
-        while (!q.empty()) {
-            Node* curr = q.front();
-            q.pop();
-            cout << curr->data << " ";
-            if (curr->left) q.push(curr->left);
-            if (curr->right) q.push(curr->right);
+    AVLNode* balance(AVLNode* node) {
+        if (!node) return nullptr;
+        updateHeight(node);
+        int bf = balanceFactor(node);
+        if (bf > 1) {
+            if (balanceFactor(node->left) < 0) {
+                node->left = leftRotate(node->left);
+            }
+            return rightRotate(node);
         }
-        cout << endl;
-    }
+        if (bf < -1) {
+            if (balanceFactor(node->right) > 0) {
+                node->right = rightRotate(node->right);
+            }
+            return leftRotate(node);
+        }
 
-    bool isFull() const { return isFull(root); }
-};
-
-class BST {
-private:
-    Node* root;
-
-    Node* insert(Node* node, int key) {
-        if (!node) return new Node(key);
-        if (key < node->data) node->left = insert(node->left, key);
-        else if (key > node->data) node->right = insert(node->right, key);
         return node;
     }
 
-    Node* search(Node* node, int key) const {
-        if (!node || node->data == key) return node;
-        if (key < node->data) return search(node->left, key);
-        return search(node->right, key);
+    AVLNode* insert(AVLNode* node, int key) {
+        if (!node) return new AVLNode(key);
+        if (key < node->key) node->left = insert(node->left, key);
+        else if (key > node->key) node->right = insert(node->right, key);
+        else return node;
+        return balance(node);
     }
 
-    Node* findMinNode(Node* node) const {
+    bool search(AVLNode* node, int key) {
+        if (!node) return false;
+        if (key == node->key) return true;
+        if (key < node->key) return search(node->left, key);
+        return search(node->right, key);
+    }
+    AVLNode* minNode(AVLNode* node) {
         while (node && node->left) node = node->left;
         return node;
     }
 
-    Node* findMaxNode(Node* node) const {
-        while (node && node->right) node = node->right;
-        return node;
-    }
-
-    Node* remove(Node* node, int key) {
-        if (!node) return nullptr;
-        if (key < node->data) node->left = remove(node->left, key);
-        else if (key > node->data) node->right = remove(node->right, key);
-        else {
-            if (!node->left && !node->right) {
-                delete node;
-                return nullptr;
-            }
-            else if (!node->left) {
-                Node* temp = node->right;
-                delete node;
-                return temp;
-            }
-            else if (!node->right) {
-                Node* temp = node->left;
-                delete node;
-                return temp;
-            }
-            else {
-                Node* minNode = findMinNode(node->right);
-                node->data = minNode->data;
-                node->right = remove(node->right, minNode->data);
-            }
-        }
-        return node;
-    }
-
-    void inOrder(Node* node) const {
-        if (!node) return;
-        inOrder(node->left);
-        cout << node->data << " ";
-        inOrder(node->right);
-    }
-
-    int height(Node* node) const {
+    int countInRange(AVLNode* node, int low, int high) {
         if (!node) return 0;
-        return 1 + max(height(node->left), height(node->right));
+        if (node->key < low) return countInRange(node->right, low, high);
+        if (node->key > high) return countInRange(node->left, low, high);
+        return 1 + countInRange(node->left, low, high) + countInRange(node->right, low, high);
     }
 
-    Node* buildBalanced(const vector<int>& arr, int left, int right) {
-        if (left > right) return nullptr;
-        int mid = left + (right - left) / 2;
-        Node* node = new Node(arr[mid]);
-        node->left = buildBalanced(arr, left, mid - 1);
-        node->right = buildBalanced(arr, mid + 1, right);
-        return node;
-    }
-
-    void destroy(Node* node) {
+    void destroy(AVLNode* node) {
         if (!node) return;
         destroy(node->left);
         destroy(node->right);
@@ -175,71 +113,179 @@ private:
     }
 
 public:
-    BST() : root(nullptr) {}
-    ~BST() { destroy(root); }
+    AVLTree() { root = nullptr; }
+    ~AVLTree() { destroy(root); }
 
     void insert(int key) { root = insert(root, key); }
-    bool search(int key) const { return search(root, key) != nullptr; }
-    void remove(int key) { root = remove(root, key); }
+    bool search(int key) { return search(root, key); }
+    int countInRange(int low, int high) { return countInRange(root, low, high); }
+};
 
-    void printInOrder() const {
-        inOrder(root);
-        cout << endl;
-    }
+struct BSTNode {
+    int key;
+    BSTNode* left;
+    BSTNode* right;
 
-    int getHeight() const { return height(root); }
-
-    int getMin() const {
-        Node* m = findMinNode(root);
-        return m ? m->data : -1;
-    }
-
-    int getMax() const {
-        Node* m = findMaxNode(root);
-        return m ? m->data : -1;
-    }
-
-    void buildFromSortedArray(const vector<int>& arr) {
-        destroy(root);
-        root = buildBalanced(arr, 0, static_cast<int>(arr.size()) - 1);
+    BSTNode(int k) {
+        key = k;
+        left = nullptr;
+        right = nullptr;
     }
 };
 
+class BST {
+private:
+    BSTNode* root;
+
+    BSTNode* insert(BSTNode* node, int key) {
+        if (!node) return new BSTNode(key);
+        if (key < node->key) node->left = insert(node->left, key);
+        else if (key > node->key) node->right = insert(node->right, key);
+        return node;
+    }
+
+    bool search(BSTNode* node, int key) {
+        if (!node) return false;
+        if (key == node->key) return true;
+        if (key < node->key) return search(node->left, key);
+        return search(node->right, key);
+    }
+
+    void destroy(BSTNode* node) {
+        if (!node) return;
+        destroy(node->left);
+        destroy(node->right);
+        delete node;
+    }
+
+public:
+    BST() { root = nullptr; }
+    ~BST() { destroy(root); }
+
+    void insert(int key) { root = insert(root, key); }
+    bool search(int key) { return search(root, key); }
+};
+
+class Trie {
+private:
+    struct TrieNode {
+        TrieNode* children[26];
+        bool isEndOfWord;       
+
+        TrieNode() {
+            isEndOfWord = false;
+            for (int i = 0; i < 26; i++) children[i] = nullptr;
+        }
+    };
+
+    TrieNode* root;
+    // Собирает все слова из поддерева в вектор words
+    void collectWords(TrieNode* node, string word, vector<string>& words) {
+        if (!node) return;
+        if (node->isEndOfWord) words.push_back(word);
+
+        for (int i = 0; i < 26; i++) {
+            if (node->children[i]) {
+                collectWords(node->children[i], word + char('a' + i), words);
+            }
+        }
+    }
+    void destroy(TrieNode* node) {
+        if (!node) return;
+        for (int i = 0; i < 26; i++) destroy(node->children[i]);
+        delete node;
+    }
+
+public:
+    Trie() { root = new TrieNode(); }
+    ~Trie() { destroy(root); }
+
+    void insert(const string& word) {
+        TrieNode* curr = root;
+        for (char ch : word) {
+            int idx = ch - 'a';
+            if (!curr->children[idx]) curr->children[idx] = new TrieNode();
+            curr = curr->children[idx];
+        }
+        curr->isEndOfWord = true;
+    }
+
+    bool search(const string& word) {
+        TrieNode* curr = root;
+        for (char ch : word) {
+            int idx = ch - 'a';
+            if (!curr->children[idx]) return false;
+            curr = curr->children[idx];
+        }
+        return curr->isEndOfWord;
+    }
+
+    bool exportToFile(const string& filename) {
+        ofstream out(filename);
+        if (!out.is_open()) return false;
+
+        vector<string> words;
+        collectWords(root, "", words);
+        for (const string& w : words) out << w << "\n";
+        return true;
+    }
+};
+
+void benchmark(const string& mode) {
+    vector<int> sizes = { 1000, 5000, 10000 };
+    cout << "\nРежим: " << mode << " (время в мкс)\n";
+    cout << "N\tBST ins\tAVL ins\tBST srch\tAVL srch\n";
+
+    for (int n : sizes) {
+        vector<int> data(n);
+        for (int i = 0; i < n; i++) {
+            data[i] = (mode == "случайные") ? rand() : i;
+        }
+
+        BST bst;
+        auto t1 = high_resolution_clock::now();
+        for (int x : data) bst.insert(x);
+        auto t2 = high_resolution_clock::now();
+
+        AVLTree avl;
+        auto t3 = high_resolution_clock::now();
+        for (int x : data) avl.insert(x);
+        auto t4 = high_resolution_clock::now();
+
+        auto t5 = high_resolution_clock::now();
+        for (int x : data) bst.search(x);
+        auto t6 = high_resolution_clock::now();
+
+        auto t7 = high_resolution_clock::now();
+        for (int x : data) avl.search(x);
+        auto t8 = high_resolution_clock::now();
+
+        cout << n << "\t"
+            << duration_cast<microseconds>(t2 - t1).count() << "\t"
+            << duration_cast<microseconds>(t4 - t3).count() << "\t"
+            << duration_cast<microseconds>(t6 - t5).count() << "\t\t"
+            << duration_cast<microseconds>(t8 - t7).count() << "\n";
+    }
+}
 int main() {
     setlocale(LC_ALL, "ru");
     srand(static_cast<unsigned>(time(nullptr)));
-    BinaryTree bt;
-    bt.buildSample();
-    cout << "Pre-order:   "; bt.preOrder();
-    cout << "In-order:    "; bt.inOrder();
-    cout << "Post-order:  "; bt.postOrder();
-    cout << "Level-order: "; bt.levelOrder();
-    cout << "Дерево полное: " << (bt.isFull() ? "Да" : "Нет") << endl;
-    vector<int> sortedArr = { 10, 20, 30, 40, 50, 60, 70 };
-    BST balancedTree;
-    balancedTree.buildFromSortedArray(sortedArr);
-    cout << "In-order: "; balancedTree.printInOrder();
-    cout << "Высота сбалансированного BST: " << balancedTree.getHeight() << endl;
-    cout << "Поиск 40: " << (balancedTree.search(40) ? "найден" : "не найден") << endl;
-    BST randomTree;
-    cout << "Сгенерированные числа: ";
-    for (int i = 0; i < 20; ++i) {
-        int val = rand() % 100 + 1;
-        cout << val << " ";
-        randomTree.insert(val);
-    }
-    cout << endl;
-    cout << "Отсортированная последовательность (in-order): ";
-    randomTree.printInOrder();
-    cout << "Минимум: " << randomTree.getMin() << endl;
-    cout << "Максимум: " << randomTree.getMax() << endl;
-    cout << "Высота дерева: " << randomTree.getHeight() << endl;
-    int delKey;
-    cout << "Введите число для удаления: ";
-    cin >> delKey;
-    randomTree.remove(delKey);
-    cout << "После удаления: ";
-    randomTree.printInOrder();
+
+    AVLTree avl;
+    for (int x : {15, 10, 20, 8, 12, 17, 25}) avl.insert(x);
+    cout << "AVL поиск 12: " << (avl.search(12) ? "найден" : "не найден") << endl;
+    cout << "AVL узлов в [10, 20]: " << avl.countInRange(10, 20) << endl;
+
+    Trie trie;
+    trie.insert("cat");
+    trie.insert("car");
+    trie.insert("dog");
+    cout << "\nTrie поиск \"car\": " << (trie.search("car") ? "найдено" : "не найдено") << endl;
+    cout << "Экспорт в words_export.txt: " << 
+        (trie.exportToFile("words_export.txt") ? "ок" : "ошибка") << endl;
+
+    benchmark("случайные");
+    benchmark("отсортированные");
 
     return 0;
 }
